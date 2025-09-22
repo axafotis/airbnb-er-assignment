@@ -1,93 +1,53 @@
-ΕΡΓΑΣΙΑ ΣΧΕΔΙΑΣΗΣ ΒΑΣΕΩΝ ΔΕΔΟΜΕΝΩΝ
-ΘΕΜΑ: Σχεδίαση και Υλοποίηση ER Διαγράμματος για AirBnB
-Μάθημα: Σχεδίαση και Χρήση Βάσεων Δεδομένων
-Εξάμηνο: Εαρινό 2025
+# Airbnb ER Design (MySQL)
 
-🔹 ΟΜΑΔΑ:
-[Φωτης Αξαοπουλος] – Α.Μ. 1115201900307
+University assignment for **Database Design & Use** (Spring 2025).  
+ER-to-Relational schema for an Airbnb-like platform, delivered as **MySQL Workbench** (`DIAGRAMMA.mwb`) and **SQL export** (`DIAGRAMMA_MYSQLFILE.sql`).
 
-[Γιωργος Ντασκας] – Α.Μ. 1115202300144
+## Entities & Relationships (Implemented)
 
-🔹 ΠΕΡΙΓΡΑΦΗ ΥΛΟΠΟΙΗΣΗΣ – Α ΜΕΡΟΣ
-Σχεδιάσαμε το ER διάγραμμα σύμφωνα με την εκφώνηση της εργασίας. Οι βασικές οντότητες που υλοποιήθηκαν περιλαμβάνουν:
+**Core tables**
+- `users` (roles: `role_guest`, `role_host`, unique `email`, optional `phone_number`, optional `profile_picture`; **user ratings are stored in `reviews`**)
+- `properties` (hosted by `users`, category, pricing, cancellation policy)
+- `bookings` (guest ↔ property, dates, status, total price)
+- `payments` (references `bookings` and `users`)
+- `reviews` (bidirectional: `from_user_id` → `to_user_id`, also linked to `properties`)
+- `messages` (user-to-user messaging)
+- `wishlist` (composite PK: `fk_user_id`, `fk_property_id`)
+- `availability` (per property/date, `is_available`)
+- `discount` (per property, rate and time window)
+- `cancellation_policy` (days before & refund percentage)
+- `category`, `amenity`, `photo` (support tables)
+- `property_amenity` (junction: property ↔ amenity; composite PK)
+- `support_request` (user support tickets)
+- `referral` (invite/referral links)
+- `user_relationships` (user-to-user link; PK `(main_user_id, related_user_id)`)
 
-users: Όλοι οι χρήστες με προσωπικά στοιχεία, φωτογραφία και αξιολογήσεις. Οι ρόλοι guest και host ορίζονται με boolean πεδία.
+**Extensions (Part B)**
+- `user_reports` (reports among users; may reference a `booking`)
+- `property_view` (view events; PK is `user_id`)
+- `notifications` (per user, read/unread)
+- `loyalty_points` (per user)
+- `refunds` (linked to `payments`)
 
-user_relationships: Διαχείριση σχέσεων μεταξύ χρηστών (συνεργάτες, εκπρόσωποι κ.λπ.) μέσω πεδίου relation_type.
+## Design Notes / Assumptions
 
-messages: Ανταλλαγή μηνυμάτων μεταξύ χρηστών με αποθηκευμένη ημερομηνία και περιεχόμενο.
+- **Booking independent from Payment:** A booking can exist before payment. Payments reference bookings (supports `Pending → Confirmed → Paid` flow).
+- **No view counters on `properties`:** Views are stored as events (`property_view`) and can be aggregated via queries (e.g., `COUNT(*)`) under the PK constraint.
+- **Refunds attach to Payments (not Users):** The refund recipient derives from the related `payment`.
 
-properties: Τα ακίνητα με στοιχεία τίτλου, τοποθεσίας, τιμής, παροχών, κατηγοριών, κανόνων, πολιτικών και φωτογραφιών.
+## Normalization
 
-bookings: Καταγραφή κρατήσεων με στοιχεία ημερομηνιών, επισκεπτών, κατάστασης και κόστους.
+Designed up to (at least) **3NF**:
+- No partial or transitive dependencies on composite keys.
+- No redundant counters or duplicated attributes (e.g., views, refund recipient).
+- Non-key attributes depend solely on the table’s primary key.
 
-payments: Πληρωμές που σχετίζονται με κρατήσεις και χρήστες, με μέθοδο και ποσό πληρωμής.
+## Files
 
-reviews: Αμφίπλευρη αξιολόγηση φιλοξενούμενου και οικοδεσπότη για διαφάνεια και αξιοπιστία.
+- `DIAGRAMMA.mwb` — MySQL Workbench model  
+- `DIAGRAMMA_MYSQLFILE.sql` — MySQL DDL (CREATE TABLEs & FKs)
 
-wishlist: Επιθυμητά ακίνητα χρηστών (αγαπημένα).
+## Team
 
-availability: Ημερολόγιο διαθεσιμότητας για ακίνητα.
-
-discounts: Προσφορές ανά ακίνητο με ποσοστό και διάρκεια.
-
-cancellation_policy: Πολιτικές ακύρωσης ανά ακίνητο με ημέρες και ποσοστά επιστροφής.
-
-categories, amenities, photos: Πίνακες βοηθητικών χαρακτηριστικών.
-
-referrals: Προσκλήσεις χρηστών σε φίλους με πιθανές ανταμοιβές.
-
-support_requests: Ερωτήματα υποστήριξης προς host ή διαχείριση.
-
- ΕΠΕΚΤΑΣΕΙΣ – Β ΜΕΡΟΣ
-Προστέθηκαν 5 ρεαλιστικές και χρήσιμες λειτουργίες που επεκτείνουν τη βάση δεδομένων:
-
-1️. user_reports
-Αναφορές μεταξύ χρηστών (καταγγελίες), με δυνατότητα σύνδεσης με συγκεκριμένη κράτηση.
-
-2️. property_view
-Καταγραφή προβολών ακινήτων για στατιστικά και recommendations (δεν γίνεται αποθήκευση αριθμού προβολών).
-
-3️. notifications
-Ειδοποιήσεις προς χρήστες για αλλαγές σε κρατήσεις, πληρωμές ή απαντήσεις.
-
-4️. loyalty_points
-Πόντοι επιβράβευσης ανά χρήστη με δυνατότητα εξαργύρωσης. Συνδέεται με κρατήσεις, referrals κ.ά.
-
-5️. refunds
-Καταγραφή επιστροφών χρημάτων με σύνδεση σε πληρωμή (μέσω payment_id), όχι απευθείας σε user.
-
-  ΤΕΧΝΙΚΕΣ ΕΠΙΛΟΓΕΣ / ΠΑΡΑΔΟΧΕΣ
-  1. Η κράτηση δεν εξαρτάται από την πληρωμή
-Η booking δημιουργείται πριν γίνει payment. Η πληρωμή είναι ξεχωριστή και δείχνει στην κράτηση.
- Έτσι υποστηρίζεται ροή "pending → confirmed → paid".
-
-  2. Δεν αποθηκεύεται views counter στο properties
-Για αποφυγή redundancy (επανάληψης πληροφορίας), οι προβολές καταγράφονται μόνο στον πίνακα property_view.
- Ο αριθμός προβολών υπολογίζεται με query, π.χ. SELECT COUNT(*).
-
-  3. Ο πίνακας user_relationships με relation_type καλύπτει όλους τους ρόλους
-Π.χ.:
-
-text
-Αντιγραφή
-Επεξεργασία
-user_id | related_user_id | relation_type
---------|------------------|----------------
-1       | 2                | 'partner'
-1       | 3                | 'representative'
- Υποστηρίζεται πολλαπλότητα και ευελιξία χωρίς επανάληψη.
-
- 4. Ο πίνακας refunds δεν περιλαμβάνει user_id
-Ο χρήστης που λαμβάνει την επιστροφή προκύπτει από τη σχετική payment.
- Έτσι αποφεύγεται πλεονασμός (redundancy) και διατηρείται η κανονικοποίηση.
-
- ΚΑΝΟΝΙΚΟΠΟΙΗΣΗ
-Η βάση είναι πλήρως κανονικοποιημένη μέχρι και 3NF:
-
-Δεν υπάρχουν μεταβατικές ή μερικές εξαρτήσεις
-
-Δεν αποθηκεύεται περιττή πληροφορία
-
-Όλα τα non-key attributes εξαρτώνται αποκλειστικά από το primary key
-
+- **Φώτης Αξαόπουλος** (Α.Μ. 1115201900307)  
+- **Γιώργος Ντάσκας** (Α.Μ. 1115202300144)
